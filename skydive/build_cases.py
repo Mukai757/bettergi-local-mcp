@@ -107,5 +107,5 @@ for name,s in [("chapter_open","章节开启"),("battle","战斗胜利"),("subta
     case(name,[f(mode="settlement",ocr=[s])],name)
 case("ambiguous",[f(mode="settlement",ocr=["战斗胜利","任务完成"])],"unverified_stage")
 (HERE/"cases.json").write_text("{\n"+",\n".join("  "+json.dumps(k)+": "+json.dumps(v,ensure_ascii=False)
-    for k,v in cases.items())+"\n}\n",encoding="utf-8")
+    for k,v in cases.items())+"\n}\n",encoding="utf-8",newline="\n")
 print(len(cases),"simulated timelines")
