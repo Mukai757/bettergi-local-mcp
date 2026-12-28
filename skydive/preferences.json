@@ -1,0 +1,13 @@
+{
+  "questKinds": {"archon": "魔神任务", "story": "传说任务", "world": "世界任务"},
+  "dialogue": "优先推进、友善且无损失。未知分支与不可逆选择停止。",
+  "combatPreferences": ["切换角色", "技能", "爆发", "调整队伍不改装备", "七天神像治疗"],
+  "food": "仅限普通回血与普通复活，未设置数量时不执行",
+  "forbidden": ["推进当前剧情", "抽卡", "充值", "原石", "创世结晶", "纠缠之缘", "相遇之缘", "脆弱树脂", "浓缩树脂", "主动消费摩拉", "培养材料", "增益食物", "装备操作", "改账号"],
+  "conditional": ["原粹树脂仅指定任务另行明确", "专属任务物品需核对用途"],
+  "retryLimitPerStage": 5,
+  "defaultMinutes": 180,
+  "priority": ["local_ai_mcp", "bettergi", "skydive_manual_exception"],
+  "networkFallback": false,
+  "unattendedLive": false
+}

@@ -1,111 +1,62 @@
-# bettergi-mcp
+# BetterGI Local MCP
 
-**简体中文** | [English](README.en.md)
+面向 Windows 的本地 MCP 工具集。用中文检查游戏窗口和输入冲突，试算镜头角度，从测试图读取任务距离，或离线复现卡墙、失焦与取消。社区版 MCP 负责协议分发，视觉分析优先复用本机 BetterGI 的模型。
 
-BetterGI（更好的原神）的 **MCP stdio 服务器**：把「启动游戏、跑一条龙、采集材料、打秘境、改配置/队伍、查战果与失败原因」这些操作包成 29 个 `bgi_*` 工具，让 DSH / Claude Code / 任何支持 MCP 的 agent 用一句话直接指挥本机 BetterGI。
+**当前状态**　0.2.0 已验证 stdio 调用、取消和离线回放。真实游戏中的转镜、移动和人工接管仍需现场验收。没有开放无人值守剧情执行。
 
-零第三方依赖（Node ≥ 18），单文件服务器；所有真实操作都转发给已经验证过的 `bettergi-control` 技能脚本，MCP 层只负责参数校验、结构化返回，以及官方脚本仓库的检索/下载。
+[AI 接手说明](AGENTS.md) · [进展与下一步](HANDOFF.md) · [安装与 8 个工具](skydive/LOCAL.md) · [BGI 接口依据](skydive/AUDIT.md) · [English overview](#english)
 
-## 能力一览
+## 先跑离线测试
 
-| 分组 | 工具 |
-| --- | --- |
-| 体检 / 状态 | `bgi_doctor`（开跑前体检）· `bgi_status` · `bgi_schedule_info` · `bgi_results`（战果统计）· `bgi_watch`（观察并判定成败） |
-| 启动 / 关闭 | `bgi_start_game` · `bgi_focus_game`（还原窗口并置前）· `bgi_close` |
-| 一条龙 | `bgi_run_one_dragon` · `bgi_create_onedragon` · `bgi_set_onedragon` · `bgi_add_group_to_onedragon` · `bgi_run_task_progress`（断点续跑） |
-| 配置组 | `bgi_run_groups` · `bgi_create_group` · `bgi_list_groups` · `bgi_list_pathing` |
-| 采集 / 路线 | `bgi_collect_material` · `bgi_collect_now`（一句话闭环）· `bgi_find_routes` · `bgi_repo_index` |
-| JS 脚本 | `bgi_list_js_scripts` · `bgi_install_js` · `bgi_run_js` · `bgi_js_settings` |
-| 配置 | `bgi_set_config` · `bgi_list_strategies` |
-| 排错 | `bgi_log_search`（按级别/正则/时间窗/任务检索日志）· `bgi_wait_milestone` |
+只需 Node.js 18+ 和 npm，建议 Node 24。无需 npm install、游戏、账号、模型或 API 密钥。
 
-`bgi_collect_now { material: "星螺", confirm: true }` 是最省事的一个：找路线 → 缺则下载 → 建配置组 → 检查窗口 → 触发 → 轮询到"真的开始跑了"。
+```sh
+git clone https://github.com/Mukai757/bettergi-local-mcp.git
+cd bettergi-local-mcp
+npm run test:offline
+```
 
-## 环境要求
+预期看到 10 项社区条件检查通过，以及 23 项 Node 测试通过。测试通过真实 stdio 发现工具，使用模拟 BGI 宿主验证单次请求和中止逻辑。没有桌面输入。
 
-- Windows + Node.js ≥ 18
-- 本机已安装 **BetterGI**（默认 `D:\software\BetterGI`，可用 `BETTERGI_ROOT` 覆盖）
-- `bettergi-control` 技能（`~/.agents/skills/bettergi-control/`，提供被复用的 15 个 PowerShell 脚本；可用 `BETTERGI_SKILL_DIR` 覆盖）
-- 游戏需可见且前台、16:9 ≥ 1920×1080；**没有后台挂机**
+## Windows 开发环境
 
-## 安装
+使用带 Tk 的 Python 3.12。以下 PowerShell 命令建立隔离环境并运行本地测试。未提供 BGI 或中文模型时，依赖它们的测试会明确跳过。
 
 ```powershell
-git clone https://github.com/gychen-NJU/bettergi-mcp.git
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -B -m unittest discover -s skydive -p 'test_*.py' -v
+.\.venv\Scripts\python.exe -B skydive/client.py run camera_right
 ```
 
-不需要 `npm install`（零依赖）。
-
-### 在 DSH 里注册
-
-编辑对应 profile 的 `cordis.patch.yml`（例如 `~/.dsh/profiles/desktop/cordis.patch.yml`），在末尾的 insert 段加一行：
-
-```yaml
-- insert:
-    - id: bettergi-mcp
-      name: '@deepseek-ai/dsh-mcp-client'
-      config:
-        serverName: bettergi
-        transport: stdio
-        command: node
-        args:
-          - '<clone 下来的目录>/bettergi-mcp.mjs'
-        cwd: '<clone 下来的目录>'
-        failOnStartupError: false
-```
-
-重启 DSH 后即可在会话里看到 `mcp__bettergi__*` 工具。
-
-### 在 Claude Code / 其它 MCP 客户端里注册
-
-```jsonc
-// .mcp.json 或等价配置
-{
-  "mcpServers": {
-    "bettergi": {
-      "command": "node",
-      "args": ["<clone 下来的目录>/bettergi-mcp.mjs"],
-      "env": { "BETTERGI_ROOT": "D:\\software\\BetterGI" }
-    }
-  }
-}
-```
-
-### 交给 Agent 安装（一句话）
-
-> 帮我把 https://github.com/gychen-NJU/bettergi-mcp 装进当前 DSH：clone 到本地，在 profile 的 cordis.patch.yml 里加一条 serverName=bettergi 的 MCP stdio 声明指向 bettergi-mcp.mjs，重启后确认 mcp__bettergi__bgi_doctor 能调通。
-
-## 环境变量
-
-| 变量 | 默认 | 说明 |
-| --- | --- | --- |
-| `BETTERGI_ROOT` | `D:\software\BetterGI` | BetterGI 安装根（`User\`、`log\` 都在下面） |
-| `BETTERGI_SKILL_DIR` | `%USERPROFILE%\.agents\skills\bettergi-control\scripts` | 被复用的技能脚本目录 |
-| `BETTERGI_REPO_RAW` | GitHub raw | 官方脚本仓库 raw 前缀（CNB 在部分网络下解析失败） |
-
-## 安全与边界
-
-- **不读写游戏内存、不改游戏文件**；只驱动 BetterGI 与它的配置/日志。
-- 硬要求：BetterGI 运行中时命令行参数会被单实例吃掉；改配置必须先退出 BetterGI。
-- 执行类工具内置 **运行闸门**（`run-gate.mjs`）：BetterGI 占用、窗口 <1080p、非 16:9、最小化等"注定白跑"的情况直接拦下；确需强行放行用 `force:true`。
-- 长任务一律「发起 → 轮询」：单次工具调用被夹在 50 秒内，跑完用 `bgi_watch` / `bgi_wait_milestone` 确认。
-- 账号风险由使用方式决定：官方条款把第三方软件 / 模拟操作列为封号理由之一，低调使用。
-
-## 自测
+最后一条命令只回放合成图。右转成功应看到 `simulated=true`、`observed=1` 和 `outcome=effect_observed`。若要添加本地中文指令，可选下载固定版本的 BGE 编码器与词表。下载后可离线运行。
 
 ```powershell
-node --check bettergi-mcp.mjs
-node test-gate.mjs          # 运行闸门纯函数单测（不需要 BetterGI 在跑）
-node selftest.mjs --quiet   # MCP 自检（只读）
-powershell -NoProfile -File gate-check.ps1   # 全量验收（需要本机 BetterGI）
+.\.venv\Scripts\python.exe -B skydive/setup_local.py model
+.\.venv\Scripts\python.exe -B skydive/ask.py "试算向左转37.5度" "测试取消离线回放"
+.\.venv\Scripts\pythonw.exe -B skydive/GuardPanel.pyw --local
 ```
 
-`cache/` 是官方仓库索引缓存（自动生成，已在 `.gitignore` 里）。
+## 选对入口
 
-## 相关项目
+|入口|工具数|用途|
+|---|---:|---|
+|`node skydive/safe.mjs`|4|窗口诊断、离线回放、自备图像、状态和取消。适合首次接入。|
+|`node skydive/local.mjs`|8|增加观察、角度、任务预检和 F13 回执。实机试验另需 BGI 同方向单次授权。|
+|`node bettergi-mcp.mjs`|29|保留社区入口，含实际执行与写配置操作。与上述入口分开，见[原版说明](UPSTREAM.md)。|
 
-- [dsh-game-daily](https://github.com/gychen-NJU/dsh-game-daily)：DSH 设置页里的「游戏日常」插件。原神的每日代理需要这个 MCP；插件会在缺失时自动把 `bettergi-mcp.mjs` 下载到 `$DSH_HOME/game-daily/vendor/bettergi-mcp/`，并提示你补 profile 注册行。
+MCP 宿主使用绝对路径，按需设置 `GUARD_PYTHON` 指向虚拟环境解释器。不要将默认的 `npm start` 用作隔离入口。服务保持同一连接，先取任务号，再读取终态。运行时出现不明输入、失焦或冲突就停，取消后检查释放证据。配置和撤销命令见 [LOCAL.md](skydive/LOCAL.md)。
 
-## 许可
+## 交给另一个 AI
 
-[MIT](LICENSE) © 2026 gychen-NJU
+将仓库链接和下面这段要求一起交给开发助手即可。
+
+> 先读 AGENTS.md、HANDOFF.md 和 skydive/LOCAL.md，再运行 npm run test:offline。核对当前分支和实际测试结果，从 HANDOFF.md 中第一个未解决的 P0 项开始，先用失败用例复现。仅做本地离线工作，未经本次明确授权不启动游戏、不发送输入、不修改用户配置。交付时更新 HANDOFF.md，区分实测、模拟和未验证项。
+
+## 来源与发布范围
+
+基于 [gychen-NJU/bettergi-mcp](https://github.com/gychen-NJU/bettergi-mcp/tree/670d01f198150c1e625f69aff88718b05fb05344) 1.0.0，保留 [MIT 许可证](LICENSE) 和原作者声明。依赖的 [BetterGI](https://github.com/babalae/better-genshin-impact) 和 [BGE 模型](https://huggingface.co/Xenova/bge-small-zh-v1.5) 各自适用原项目许可。仓库不含游戏截图、模型权重、账号数据或本机连接配置。提交前请检查暂存区。
+
+## English
+
+Local MCP tools for BetterGI on Windows. Read [AGENTS.md](AGENTS.md) and [HANDOFF.md](HANDOFF.md) before making changes. Run `npm run test:offline` on Node 18+ without a game, Python or credentials. For a read-only client use `node skydive/safe.mjs`. The eight-tool local profile adds diagnostics and experimental single-action checks. Live camera control and movement have not been validated. Automated story execution is disabled.

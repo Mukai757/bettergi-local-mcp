@@ -1,5 +1,6 @@
 {
   "name": "bettergi-mcp",
+  "private": true,
   "version": "1.0.0",
   "description": "MCP stdio server for BetterGI: drive daily automation, material farming, script groups and configs from an agent",
   "keywords": [
@@ -14,11 +15,11 @@
   "author": "gychen-NJU",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/gychen-NJU/bettergi-mcp.git"
+    "url": "git+https://github.com/Mukai757/bettergi-local-mcp.git"
   },
-  "homepage": "https://github.com/gychen-NJU/bettergi-mcp#readme",
+  "homepage": "https://github.com/Mukai757/bettergi-local-mcp#readme",
   "bugs": {
-    "url": "https://github.com/gychen-NJU/bettergi-mcp/issues"
+    "url": "https://github.com/Mukai757/bettergi-local-mcp/issues"
   },
   "type": "module",
   "main": "bettergi-mcp.mjs",
@@ -44,6 +45,7 @@
     "start": "node bettergi-mcp.mjs",
     "check": "node --check bettergi-mcp.mjs",
     "test": "node test-gate.mjs",
+    "test:offline": "node test-gate.mjs && node --test skydive/test-host.mjs skydive/test-discovery.mjs",
     "selftest": "node selftest.mjs --quiet"
   }
 }

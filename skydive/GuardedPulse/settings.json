@@ -1,0 +1,3 @@
+[
+  {"name":"pulse","type":"select","label":"key_test 仅统计 F13。动作需另行确认前台空地、默认键位、无其他触发器","options":["disabled","key_test","left","right","up","down","center","step"]}
+]

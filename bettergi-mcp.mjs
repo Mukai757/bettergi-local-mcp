@@ -1599,6 +1599,14 @@ const HANDLERS = {
   },
 };
 
+// 可选的隔离入口。只替换工具表，不把原有的执行/安装接口暴露给观察客户端。
+// 默认入口不加载扩展或 Python。扩展不存在时显式失败，禁止回退到默认表。
+const guard = process.argv.includes('--skydive')
+  ? (await import('./skydive/profile.mjs')).createProfile({ evaluateRunGate, skillDir: SKILL_DIR })
+  : null;
+const exposedTools = guard?.tools ?? TOOLS;
+const exposedHandlers = guard?.handlers ?? HANDLERS;
+
 // ─────────────────────────── JSON-RPC / stdio ───────────────────────────
 function send(msg) {
   process.stdout.write(JSON.stringify(msg) + '\n');
@@ -1615,13 +1623,14 @@ async function handle(msg) {
     sendResult(id, {
       protocolVersion: (params && params.protocolVersion) || PROTOCOL_VERSION,
       capabilities: { tools: {} },
-      serverInfo: SERVER_INFO,
+      serverInfo: guard?.info ?? SERVER_INFO,
     });
     return;
   }
   if (method === 'notifications/initialized' || method === 'initialized') return;
   if (method === 'ping') { sendResult(id, {}); return; }
-  if (method === 'tools/list') { sendResult(id, { tools: TOOLS }); return; }
+  if (method === 'tools/list') { sendResult(id, { tools: exposedTools }); return; }
+  if (guard && method === 'notifications/cancelled') { guard.cancelRequest(params?.requestId); return; }
   // 未声明的能力也给出空列表而非错误：部分客户端会主动探测，报错会污染日志
   if (method === 'resources/list') { sendResult(id, { resources: [] }); return; }
   if (method === 'resources/templates/list') { sendResult(id, { resourceTemplates: [] }); return; }
@@ -1629,11 +1638,13 @@ async function handle(msg) {
   if (method === 'logging/setLevel') { sendResult(id, {}); return; }
   if (method === 'tools/call') {
     const name = params && params.name;
-    const args = (params && params.arguments) || {};
-    const fn = HANDLERS[name];
+    const args = guard ? (params?.arguments === undefined ? {} : params.arguments) : ((params && params.arguments) || {});
+    if (guard && isNotification) return;
+    const fn = typeof name === 'string' && Object.hasOwn(exposedHandlers, name) && exposedHandlers[name];
     if (!fn) { sendError(id, -32602, `未知工具：${name}`); return; }
     try {
-      const result = await fn(args);
+      const result = guard ? await fn(args, id) : await fn(args);
+      guard?.requestDone(id);
       sendResult(id, result);
     } catch (e) {
       log('tool error', name, e && e.stack ? e.stack : String(e));
@@ -1659,5 +1670,9 @@ process.stdin.on('data', (chunk) => {
     handle(msg).catch((e) => log('handle error', String(e)));
   }
 });
-process.stdin.on('end', () => process.exit(0));
-log(`已启动：root=${BGI_ROOT} skill=${SKILL_DIR} tools=${TOOLS.length}`);
+process.stdin.on('end', () => guard ? guard.close() : process.exit(0));
+if (guard) {
+  for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => guard.close());
+  process.stdout.on('error', () => guard.close());
+}
+log(guard ? `Skydive profile tools=${exposedTools.length}` : `已启动：root=${BGI_ROOT} skill=${SKILL_DIR} tools=${TOOLS.length}`);

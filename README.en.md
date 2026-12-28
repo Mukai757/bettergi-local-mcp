@@ -1,12 +1,18 @@
 # bettergi-mcp
 
-[简体中文](README.md) | **English**
+[简体中文](UPSTREAM.md) | **English**
+
+For the local Windows profile, start with the [project overview](README.md), [agent instructions](AGENTS.md) and [handoff](HANDOFF.md). The 29 tools below describe the upstream server.
 
 An **MCP stdio server for BetterGI** (the open-source Genshin Impact automation tool). It wraps "start the game, run the daily chain, farm materials, do domains, edit configs/teams, inspect results and failures" into 29 `bgi_*` tools, so DSH / Claude Code / any MCP-capable agent can drive BetterGI on this machine in one sentence.
 
 Zero third-party dependencies (Node ≥ 18), single-file server. Every real action is delegated to the already-verified `bettergi-control` skill scripts; the MCP layer only does argument validation, structured returns, and searching/downloading the official script repository.
 
 ## Tools at a glance
+
+See the optional [local AI and MCP profile for Windows](skydive/LOCAL.md) for read-only checks, local perception, offline replay and a manually armed, single-action BGI test. Story execution is disabled.
+
+For window diagnostics, screenshot analysis and offline playback, see the optional [Windows profile](skydive/README.md). It starts separately and excludes the execution and configuration tools below.
 
 | Group | Tools |
 | --- | --- |

@@ -1,0 +1,9 @@
+{
+  "manifest_version": 1,
+  "name": "本地 MCP 单次校验（默认停用）",
+  "version": "0.2.0",
+  "description": "key_test 只统计 F13。实机单次输入需人工选择并通过 MCP 复核。无循环动作。",
+  "authors": [{"name":"Local review"}],
+  "settings_ui": "settings.json",
+  "main": "main.js"
+}
